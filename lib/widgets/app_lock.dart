@@ -100,6 +100,11 @@ class AppLock extends State<AppLockWidget> with WidgetsBindingObserver {
   static AppLock of(BuildContext context) =>
       Provider.of<AppLock>(context, listen: false);
 
+  /// [of], or null where no [AppLockWidget] is above [context]. Vent embeds
+  /// FluffyChat's pages without `FluffyChatApp`, so there is no app lock.
+  static AppLock? maybeOf(BuildContext context) =>
+      Provider.of<AppLock?>(context, listen: false);
+
   @override
   Widget build(BuildContext context) => Provider<AppLock>(
     create: (_) => this,
