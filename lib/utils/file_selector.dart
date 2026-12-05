@@ -15,24 +15,25 @@ Future<List<XFile>> selectFiles(
   FileType type = FileType.any,
   bool allowMultiple = false,
 }) async {
-  final result = await AppLock.of(context).pauseWhile(
-    showFutureLoadingDialog(
-      context: context,
-      future: () async {
-        if (allowMultiple) {
-          final result = await FilePicker.pickFiles(
-            type: type,
-            dialogTitle: title,
-          );
-          return result.map((file) => file.xFile).toList();
-        }
-        final result = await FilePicker.pickFile(
+  // AppLock.of throws inside Vent, which has no app lock: the picker then
+  // never opened and the error was swallowed, so tapping did nothing.
+  final appLock = AppLock.maybeOf(context);
+  final picking = showFutureLoadingDialog(
+    context: context,
+    future: () async {
+      if (allowMultiple) {
+        final result = await FilePicker.pickFiles(
           type: type,
           dialogTitle: title,
         );
-        return [?result?.xFile];
-      },
-    ),
+        return result.map((file) => file.xFile).toList();
+      }
+      final result = await FilePicker.pickFile(type: type, dialogTitle: title);
+      return [?result?.xFile];
+    },
   );
+  final result = await (appLock == null
+      ? picking
+      : appLock.pauseWhile(picking));
   return result.result ?? [];
 }
