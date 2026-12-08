@@ -5,6 +5,7 @@
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/config/vent_integration.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/sticker_picker_dialog.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
@@ -20,6 +21,8 @@ class ChatEmojiPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // [vent] Embedded, there are no sticker packs to pick from: emoji only.
+    final stickers = !VentIntegration.embedded;
     return AnimatedContainer(
       duration: FluffyThemes.animationDuration,
       curve: FluffyThemes.animationCurve,
@@ -30,15 +33,16 @@ class ChatEmojiPicker extends StatelessWidget {
           : 0,
       child: controller.showEmojiPicker
           ? DefaultTabController(
-              length: 2,
+              length: stickers ? 2 : 1,
               child: Column(
                 children: [
-                  TabBar(
-                    tabs: [
-                      Tab(text: L10n.of(context).emojis),
-                      Tab(text: L10n.of(context).stickers),
-                    ],
-                  ),
+                  if (stickers)
+                    TabBar(
+                      tabs: [
+                        Tab(text: L10n.of(context).emojis),
+                        Tab(text: L10n.of(context).stickers),
+                      ],
+                    ),
                   Expanded(
                     child: TabBarView(
                       children: [
@@ -74,27 +78,28 @@ class ChatEmojiPicker extends StatelessWidget {
                             ),
                           ),
                         ),
-                        StickerPickerDialog(
-                          room: controller.room,
-                          onSelected: (sticker) async {
-                            final proceed = await showTrustUserInRoomDialog(
-                              context,
-                              controller.room,
-                            );
-                            if (!proceed) return;
-                            controller.room.sendEvent(
-                              {
-                                'body': sticker.body,
-                                'info': sticker.info ?? {},
-                                'url': sticker.url.toString(),
-                              },
-                              type: EventTypes.Sticker,
-                              threadRootEventId: controller.activeThreadId,
-                              threadLastEventId: controller.threadLastEventId,
-                            );
-                            controller.hideEmojiPicker();
-                          },
-                        ),
+                        if (stickers)
+                          StickerPickerDialog(
+                            room: controller.room,
+                            onSelected: (sticker) async {
+                              final proceed = await showTrustUserInRoomDialog(
+                                context,
+                                controller.room,
+                              );
+                              if (!proceed) return;
+                              controller.room.sendEvent(
+                                {
+                                  'body': sticker.body,
+                                  'info': sticker.info ?? {},
+                                  'url': sticker.url.toString(),
+                                },
+                                type: EventTypes.Sticker,
+                                threadRootEventId: controller.activeThreadId,
+                                threadLastEventId: controller.threadLastEventId,
+                              );
+                              controller.hideEmojiPicker();
+                            },
+                          ),
                       ],
                     ),
                   ),
