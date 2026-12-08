@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:async/async.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/config/vent_integration.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_description.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
@@ -60,6 +61,10 @@ class AudioPlayerState extends State<AudioPlayerWidget> {
   @override
   void dispose() {
     super.dispose();
+    // [vent] Embedded, the chat's own VentVoiceBar shows what is playing and
+    // leaving the chat stops it; the app-wide banner below would sit over
+    // every page of the host.
+    if (VentIntegration.embedded) return;
     final audioPlayer = matrix.voiceMessageEventId.value != widget.event.eventId
         ? null
         : matrix.audioPlayer;

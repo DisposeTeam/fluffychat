@@ -20,6 +20,7 @@ import 'package:fluffychat/pages/chat/event_info_dialog.dart';
 import 'package:fluffychat/pages/chat/start_poll_bottom_sheet.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
+import 'package:fluffychat/pages/chat/vent_voice_bar.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
@@ -381,8 +382,12 @@ class ChatController extends State<ChatPageWithRoom>
     }
   }
 
+  /// [vent] Read in initState: dispose may not look it up any more.
+  late final MatrixState _ventMatrix;
+
   @override
   void initState() {
+    _ventMatrix = Matrix.of(context);
     inputFocus = FocusNode(onKeyEvent: _customEnterKeyHandling);
 
     scrollController.addListener(_updateScrollController);
@@ -590,6 +595,14 @@ class ChatController extends State<ChatPageWithRoom>
 
   @override
   void dispose() {
+    // [vent] Leaving the chat stops its voice message: embedded there is no
+    // app-wide player bar to keep it going on other pages.
+    final playing = _ventMatrix.voiceMessageEventId.value;
+    if (VentIntegration.embedded &&
+        playing != null &&
+        (timeline?.events.any((e) => e.eventId == playing) ?? false)) {
+      stopVentVoice(_ventMatrix);
+    }
     timeline?.cancelSubscriptions();
     timeline = null;
     _storeInputTimeoutTimer?.cancel();

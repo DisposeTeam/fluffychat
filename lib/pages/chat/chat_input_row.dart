@@ -320,6 +320,10 @@ class ChatInputRow extends StatelessWidget {
                           hintMaxLines: 1,
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
+                          // The composer draws its own outline; a theme's
+                          // focus border would be a second shape inside it,
+                          // and stops matching once the text wraps.
+                          focusedBorder: InputBorder.none,
                           filled: false,
                         ),
                         onChanged: controller.onInputBarChanged,
