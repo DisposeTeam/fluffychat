@@ -784,6 +784,10 @@ class ChatController extends State<ChatPageWithRoom>
     );
   }
 
+  /// Paste from the selection toolbar: what the desktop shortcut does —
+  /// files, then an image, then text.
+  Future<void> pasteFromClipboard() => _handleClipboardImagePaste();
+
   Future<void> _handleClipboardImagePaste() async {
     final files = await Pasteboard.files();
     if (files.isNotEmpty) {
