@@ -14,6 +14,7 @@ import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/hover_builder.dart';
 import 'package:fluffychat/widgets/matrix.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
 
@@ -257,22 +258,25 @@ class ChatInputRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Container(
-                    height: height,
-                    width: 48,
-                    alignment: Alignment.center,
-                    child: IconButton(
-                      tooltip: L10n.of(context).emojis,
-                      color: theme.colorScheme.onPrimaryContainer,
-                      icon: Icon(
-                        controller.showEmojiPicker
-                            ? Icons.keyboard
-                            : Icons.add_reaction_outlined,
-                        key: ValueKey(controller.showEmojiPicker),
+                  // [vent] Embedded on a phone, the system keyboard's own
+                  // emoji key does this; the button only took room.
+                  if (!(VentIntegration.embedded && PlatformInfos.isMobile))
+                    Container(
+                      height: height,
+                      width: 48,
+                      alignment: Alignment.center,
+                      child: IconButton(
+                        tooltip: L10n.of(context).emojis,
+                        color: theme.colorScheme.onPrimaryContainer,
+                        icon: Icon(
+                          controller.showEmojiPicker
+                              ? Icons.keyboard
+                              : Icons.add_reaction_outlined,
+                          key: ValueKey(controller.showEmojiPicker),
+                        ),
+                        onPressed: controller.emojiPickerAction,
                       ),
-                      onPressed: controller.emojiPickerAction,
                     ),
-                  ),
                   if (Matrix.of(context).isMultiAccount &&
                       Matrix.of(context).hasComplexBundles &&
                       Matrix.of(context).currentBundle!.length > 1)
@@ -298,6 +302,9 @@ class ChatInputRow extends StatelessWidget {
                             : null,
                         onSubmitted: controller.onInputBarSubmitted,
                         onSubmitImage: controller.sendImageFromClipBoard,
+                        // On the web the browser's paste event carries files;
+                        // elsewhere the toolbar's Paste has to read them.
+                        onPaste: kIsWeb ? null : controller.pasteFromClipboard,
                         focusNode: controller.inputFocus,
                         controller: controller.sendController,
                         decoration: InputDecoration(
@@ -320,6 +327,10 @@ class ChatInputRow extends StatelessWidget {
                           hintMaxLines: 1,
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
+                          // The composer draws its own outline; a theme's
+                          // focus border would be a second shape inside it,
+                          // and stops matching once the text wraps.
+                          focusedBorder: InputBorder.none,
                           filled: false,
                         ),
                         onChanged: controller.onInputBarChanged,

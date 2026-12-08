@@ -28,6 +28,9 @@ class InputBar extends StatelessWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<Uint8List?>? onSubmitImage;
+
+  /// Paste from the selection toolbar: images and files as well as text.
+  final VoidCallback? onPaste;
   final FocusNode? focusNode;
   final TextEditingController? controller;
   final InputDecoration decoration;
@@ -43,6 +46,7 @@ class InputBar extends StatelessWidget {
     this.keyboardType,
     this.onSubmitted,
     this.onSubmitImage,
+    this.onPaste,
     this.focusNode,
     this.controller,
     required this.decoration,
@@ -421,6 +425,7 @@ class InputBar extends StatelessWidget {
           contextMenuBuilder: (c, e) => MarkdownContextBuilder(
             editableTextState: e,
             controller: controller,
+            onPaste: onPaste,
           ),
           contentInsertionConfiguration: ContentInsertionConfiguration(
             onContentInserted: (KeyboardInsertedContent content) async {

@@ -17,6 +17,7 @@ import 'package:fluffychat/pages/chat/chat_app_bar_title.dart';
 import 'package:fluffychat/pages/chat/chat_event_list.dart';
 import 'package:fluffychat/pages/chat/pinned_events.dart';
 import 'package:fluffychat/pages/chat/reply_display.dart';
+import 'package:fluffychat/pages/chat/vent_voice_bar.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/widgets/chat_settings_popup_menu.dart';
@@ -377,6 +378,23 @@ class ChatView extends StatelessWidget {
                           onTap: controller.clearSingleSelectedEvent,
                           child: ChatEventList(controller: controller),
                         ),
+                        // [vent] The voice message playing in this chat, just
+                        // under the app bar (the body runs behind it, and its
+                        // top padding is the bar's height).
+                        if (ventDesign != null)
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            child: Builder(
+                              builder: (context) => Padding(
+                                padding: EdgeInsets.only(
+                                  top: MediaQuery.paddingOf(context).top,
+                                ),
+                                child: VentVoiceBar(controller: controller),
+                              ),
+                            ),
+                          ),
                         Positioned(
                           bottom: 0,
                           left: 0,

@@ -11,9 +11,16 @@ class MarkdownContextBuilder extends StatelessWidget {
   final EditableTextState editableTextState;
   final TextEditingController controller;
 
+  /// Replaces the toolbar's own Paste, which only ever pastes text. With it,
+  /// Paste is offered even when the clipboard holds nothing but an image
+  /// (the system then shows no Paste of its own), and the handler decides
+  /// between files, an image and text.
+  final VoidCallback? onPaste;
+
   const MarkdownContextBuilder({
     required this.editableTextState,
     required this.controller,
+    this.onPaste,
     super.key,
   });
 
@@ -21,7 +28,10 @@ class MarkdownContextBuilder extends StatelessWidget {
   Widget build(BuildContext context) {
     final value = editableTextState.textEditingValue;
     final selectedText = value.selection.textInside(value.text);
-    final buttonItems = editableTextState.contextMenuButtonItems;
+    final onPaste = this.onPaste;
+    final buttonItems = onPaste == null
+        ? editableTextState.contextMenuButtonItems
+        : _withPaste(editableTextState.contextMenuButtonItems, onPaste);
     final l10n = L10n.of(context);
 
     return AdaptiveTextSelectionToolbar.buttonItems(
@@ -138,5 +148,29 @@ class MarkdownContextBuilder extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// [items] with Paste running [onPaste] — added when the system left it out.
+  static List<ContextMenuButtonItem> _withPaste(
+    List<ContextMenuButtonItem> items,
+    VoidCallback onPaste,
+  ) {
+    void paste() {
+      ContextMenuController.removeAny();
+      onPaste();
+    }
+
+    final hasPaste = items.any((i) => i.type == ContextMenuButtonType.paste);
+    return [
+      for (final item in items)
+        item.type == ContextMenuButtonType.paste
+            ? item.copyWith(onPressed: paste)
+            : item,
+      if (!hasPaste)
+        ContextMenuButtonItem(
+          type: ContextMenuButtonType.paste,
+          onPressed: paste,
+        ),
+    ];
   }
 }
