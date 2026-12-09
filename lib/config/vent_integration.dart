@@ -127,6 +127,15 @@ abstract class VentIntegration {
   static bool isRoomVisible(Room room) =>
       roomVisibilityFilter?.call(room) ?? true;
 
+  /// Per-event visibility on top of FluffyChat's own rules: events this
+  /// rejects are left out of the timeline everywhere it is filtered (the
+  /// chat page, its jump-to and read-marker logic). The host uses it to hide
+  /// what the user deleted from a chat "for me" without leaving the room.
+  static bool Function(Event event)? eventVisibilityFilter;
+
+  static bool isEventVisible(Event event) =>
+      eventVisibilityFilter?.call(event) ?? true;
+
   /// Shows a chat notification for [event], a message the live sync just
   /// delivered, in place of FluffyChat's own. The title and body are already
   /// localized and decrypted. When set, FluffyChat raises these on every
