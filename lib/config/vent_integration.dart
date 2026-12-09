@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:matrix/matrix.dart';
 
@@ -126,6 +127,15 @@ abstract class VentIntegration {
   static bool isRoomVisible(Room room) =>
       roomVisibilityFilter?.call(room) ?? true;
 
+  /// Per-event visibility on top of FluffyChat's own rules: events this
+  /// rejects are left out of the timeline everywhere it is filtered (the
+  /// chat page, its jump-to and read-marker logic). The host uses it to hide
+  /// what the user deleted from a chat "for me" without leaving the room.
+  static bool Function(Event event)? eventVisibilityFilter;
+
+  static bool isEventVisible(Event event) =>
+      eventVisibilityFilter?.call(event) ?? true;
+
   /// Shows a chat notification for [event], a message the live sync just
   /// delivered, in place of FluffyChat's own. The title and body are already
   /// localized and decrypted. When set, FluffyChat raises these on every
@@ -216,6 +226,47 @@ abstract class VentIntegration {
     required List<VentChatMenuAction> actions,
   })?
   actionSheetHandler;
+
+  /// Host rule that a room is read-only: the value is true while nothing may
+  /// be sent there (a block, say), and the chat rebuilds when it changes.
+  ///
+  /// Called once per chat page, which listens to the result for as long as it
+  /// is open. Null (the default) leaves every room to the homeserver's own
+  /// rules.
+  static ValueListenable<bool> Function(Room room)? readOnlyListenable;
+
+  static final ValueListenable<bool> _neverReadOnly = ValueNotifier(false);
+
+  /// The read-only state of [room] the chat page listens to.
+  static ValueListenable<bool> readOnlyFor(Room room) =>
+      readOnlyListenable?.call(room) ?? _neverReadOnly;
+
+  /// Whether [room] is read-only right now. For widgets outside the chat
+  /// page's state (a message's reactions), checked again on each tap.
+  static bool isReadOnly(Room room) => readOnlyFor(room).value;
+
+  /// Host veto on public read receipts in [room], on top of the user's
+  /// setting: a host that has not yet confirmed a room is writable keeps its
+  /// receipts private until it has. Null allows them.
+  static bool Function(Room room)? publicReceiptsAllowedFor;
+
+  static bool publicReceiptsAllowed(Room room) =>
+      publicReceiptsAllowedFor?.call(room) ?? true;
+
+  /// What the chat shows in place of the composer while [readOnlyFor] is true.
+  /// Null shows nothing there.
+  static Widget Function(BuildContext context, Room room)? readOnlyBarBuilder;
+
+  /// Told when a message from the composer did not reach the room: refused
+  /// ([refused], an `M_FORBIDDEN`) or failed otherwise (a server error, a
+  /// timeout). The text is already back in the composer; the host may re-read
+  /// whether the room is still writable and say why.
+  static void Function(
+    BuildContext context,
+    Room room, {
+    required bool refused,
+  })?
+  sendFailedHandler;
 }
 
 /// [vent] One row in a host-drawn menu or sheet.
