@@ -246,7 +246,10 @@ class Message extends StatelessWidget {
     );
 
     final showReactionPicker =
-        singleSelected && event.room.canSendDefaultMessages;
+        singleSelected &&
+        event.room.canSendDefaultMessages &&
+        // [vent] No reactions while the host has the room read-only.
+        !VentIntegration.isReadOnly(event.room);
 
     final enterThread = this.enterThread;
     final sender = event.senderFromMemoryOrFallback;

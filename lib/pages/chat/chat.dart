@@ -300,6 +300,7 @@ class ChatController extends State<ChatPageWithRoom>
       );
       return;
     }
+    if (readOnly) return;
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
     for (final item in shareItems) {
@@ -385,9 +386,55 @@ class ChatController extends State<ChatPageWithRoom>
   /// [vent] Read in initState: dispose may not look it up any more.
   late final MatrixState _ventMatrix;
 
+  /// [vent] The host's rule that this room is read-only (a block). Listened to
+  /// while the chat is open, so the composer and actions follow it live.
+  late final ValueListenable<bool> _ventReadOnly;
+
+  /// [vent] Nothing may be sent here right now: the composer is replaced by
+  /// the host's bar, and every action that writes to the room is off.
+  bool get readOnly => _ventReadOnly.value;
+
+  void _onVentReadOnlyChanged() {
+    if (!mounted) return;
+    if (readOnly) {
+      // Stop the typing indicator's timers; a stop event would be refused too.
+      typingCoolDown?.cancel();
+      typingCoolDown = null;
+      typingTimeout?.cancel();
+      typingTimeout = null;
+      currentlyTyping = false;
+    }
+    setState(() {});
+  }
+
+  /// [vent] A message from the composer did not reach the room: put its text
+  /// back, so it is never lost, and let the host say why. Anything typed
+  /// since stays after it; a reply is a reply again if nothing else is.
+  void _ventSendFailed(String text, {required bool refused, Event? replyTo}) {
+    final store = _ventMatrix.store;
+    if (!mounted) {
+      final draft = store.getString('draft_$roomId') ?? '';
+      store.setString('draft_$roomId', draft.isEmpty ? text : '$text\n$draft');
+      return;
+    }
+    final typed = sendController.text;
+    final restored = typed.isEmpty ? text : '$text\n$typed';
+    setState(() {
+      sendController.text = restored;
+      _inputTextIsEmpty = false;
+      if (typed.isEmpty && replyEvent == null && editEvent == null) {
+        replyEvent = replyTo;
+      }
+    });
+    store.setString('draft_$roomId', restored);
+    VentIntegration.sendFailedHandler?.call(context, room, refused: refused);
+  }
+
   @override
   void initState() {
     _ventMatrix = Matrix.of(context);
+    _ventReadOnly = VentIntegration.readOnlyFor(widget.room)
+      ..addListener(_onVentReadOnlyChanged);
     inputFocus = FocusNode(onKeyEvent: _customEnterKeyHandling);
 
     scrollController.addListener(_updateScrollController);
@@ -586,7 +633,11 @@ class ChatController extends State<ChatPageWithRoom>
     _setReadMarkerFuture = timeline
         .setReadMarker(
           eventId: eventId,
-          public: AppSettings.sendPublicReadReceipts.value,
+          // [vent] Private while read-only: a public receipt is contact.
+          public:
+              AppSettings.sendPublicReadReceipts.value &&
+              !readOnly &&
+              VentIntegration.publicReceiptsAllowed(room),
         )
         .then((_) {
           _setReadMarkerFuture = null;
@@ -603,6 +654,7 @@ class ChatController extends State<ChatPageWithRoom>
         (timeline?.events.any((e) => e.eventId == playing) ?? false)) {
       stopVentVoice(_ventMatrix);
     }
+    _ventReadOnly.removeListener(_onVentReadOnlyChanged);
     timeline?.cancelSubscriptions();
     timeline = null;
     _storeInputTimeoutTimer?.cancel();
@@ -647,6 +699,7 @@ class ChatController extends State<ChatPageWithRoom>
   });
 
   Future<void> send() async {
+    if (readOnly) return;
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
     if (sendController.text.trim().isEmpty) return;
@@ -670,14 +723,40 @@ class ChatController extends State<ChatPageWithRoom>
       parseCommands = false;
     }
 
-    // ignore: unawaited_futures
-    room.sendTextEvent(
-      sendController.text,
+    final text = sendController.text;
+    final isEdit = editEvent != null;
+    final replyTo = replyEvent;
+    // A command (/react, /leave…) resolves null when it worked: only a
+    // message's null means it failed.
+    final isCommand =
+        parseCommands &&
+        commandMatch != null &&
+        sendingClient.commands.keys.contains(commandMatch[1]!.toLowerCase());
+    final sending = room.sendTextEvent(
+      text,
       inReplyTo: replyEvent,
       editEventId: editEvent?.eventId,
       parseCommands: parseCommands,
       threadRootEventId: activeThreadId,
     );
+    if (VentIntegration.embedded && !isEdit) {
+      // [vent] The SDK marks a failed message red and gives up (an
+      // M_FORBIDDEN throws, anything else resolves null). The text goes back
+      // into the composer; the failed bubble is never resent by itself.
+      // ignore: unawaited_futures
+      sending.then(
+        (eventId) {
+          if (eventId == null && !isCommand) {
+            _ventSendFailed(text, refused: false, replyTo: replyTo);
+          }
+        },
+        onError: (Object e) => _ventSendFailed(
+          text,
+          refused: e is MatrixException && e.error == MatrixError.M_FORBIDDEN,
+          replyTo: replyTo,
+        ),
+      );
+    }
     sendController.value = TextEditingValue(
       text: pendingText,
       selection: const TextSelection.collapsed(offset: 0),
@@ -693,6 +772,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Future<void> sendFileAction({FileType type = FileType.any}) async {
+    if (readOnly) return;
     final files = await selectFiles(context, allowMultiple: true, type: type);
     if (files.isEmpty) return;
     if (!mounted) return;
@@ -709,7 +789,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Future<void> sendImageFromClipBoard(Uint8List? image) async {
-    if (image == null) return;
+    if (image == null || readOnly) return;
     await showAdaptiveDialog(
       context: context,
       builder: (c) => SendFileDialog(
@@ -857,6 +937,7 @@ class ChatController extends State<ChatPageWithRoom>
     List<int> waveform,
     String fileName,
   ) async {
+    if (readOnly) return;
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
     final scaffoldMessenger = ScaffoldMessenger.of(context);
@@ -929,6 +1010,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Future<void> sendLocationAction() async {
+    if (readOnly) return;
     await showAdaptiveDialog(
       context: context,
       builder: (c) => SendLocationDialog(room: room),
@@ -1129,6 +1211,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void sendAgainAction() {
+    if (readOnly) return;
     final event = selectedEvents.first;
     if (event.status.isError) {
       event.sendAgain();
@@ -1143,6 +1226,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void replyAction({Event? replyTo}) {
+    if (readOnly) return;
     setState(() {
       replyEvent = replyTo ?? selectedEvents.first;
       selectedEvents.clear();
@@ -1281,6 +1365,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void editSelectedEventAction() {
+    if (readOnly) return;
     _startEditingEvent(selectedEvents.first, clearSelection: true);
   }
 
@@ -1486,7 +1571,7 @@ class ChatController extends State<ChatPageWithRoom>
         }
       }
     }
-    if (AppSettings.sendTypingNotifications.value) {
+    if (AppSettings.sendTypingNotifications.value && !readOnly) {
       typingCoolDown?.cancel();
       typingCoolDown = Timer(const Duration(seconds: 2), () {
         if (!mounted) return;
@@ -1527,13 +1612,13 @@ class ChatController extends State<ChatPageWithRoom>
     try {
       final sent = event.status.isSent;
       final failed = event.status.isError;
-      final canWrite = !isArchived && room.canSendDefaultMessages;
+      final canWrite = !isArchived && room.canSendDefaultMessages && !readOnly;
       final ownMessage = currentRoomBundle.any(
         (c) => c?.userID == event.senderId,
       );
-      final canPin = canPinSelectedEvents;
+      final canPin = canPinSelectedEvents && !readOnly;
       final pinned = room.pinnedEventIds.contains(event.eventId);
-      final canEdit = canEditSelectedEvents && !event.redacted;
+      final canEdit = canEditSelectedEvents && !event.redacted && !readOnly;
       final canSave = canSaveSelectedEvent;
       final canRedact = canRedactSelectedEvents && !event.redacted;
 
@@ -1545,12 +1630,14 @@ class ChatController extends State<ChatPageWithRoom>
 
       return [
         if (failed) ...[
-          VentChatMenuAction(
-            id: 'retry',
-            label: l10n.tryToSendAgain,
-            icon: Icons.send_outlined,
-            onTap: on(sendAgainAction),
-          ),
+          // [vent] No resend while read-only; after it lifts, the user decides.
+          if (!readOnly)
+            VentChatMenuAction(
+              id: 'retry',
+              label: l10n.tryToSendAgain,
+              icon: Icons.send_outlined,
+              onTap: on(sendAgainAction),
+            ),
           VentChatMenuAction(
             id: 'delete',
             label: l10n.delete,
@@ -1647,6 +1734,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Future<void> onPhoneButtonTap() async {
+    if (readOnly) return;
     // VoIP required Android SDK 21
     if (PlatformInfos.isAndroid) {
       final androidInfo = await DeviceInfoPlugin().androidInfo;

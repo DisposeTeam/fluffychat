@@ -161,7 +161,8 @@ class ChatView extends StatelessWidget {
                       ),
                     if (controller.selectedEvents.length == 1 &&
                         controller.activeThreadId == null &&
-                        controller.room.canSendDefaultMessages)
+                        controller.room.canSendDefaultMessages &&
+                        !controller.readOnly)
                       IconButton(
                         icon: const Icon(Icons.message_outlined),
                         tooltip: L10n.of(context).replyInThread,
@@ -258,7 +259,8 @@ class ChatView extends StatelessWidget {
                       ),
                   ] else if (!controller.room.isArchived) ...[
                     if ((AppSettings.experimentalVoip.value &&
-                        controller.room.isDirectChat))
+                        controller.room.isDirectChat &&
+                        !controller.readOnly))
                       IconButton(
                         onPressed: controller.onPhoneButtonTap,
                         icon: const Icon(Icons.call_outlined),
@@ -433,6 +435,16 @@ class ChatView extends StatelessWidget {
                                         ),
                                         onPressed: controller.goToNewRoomAction,
                                       )
+                                    // [vent] Read-only (a block): the host's
+                                    // bar instead of the composer.
+                                    : controller.readOnly &&
+                                          controller.room.membership ==
+                                              Membership.join
+                                    ? VentIntegration.readOnlyBarBuilder?.call(
+                                            context,
+                                            controller.room,
+                                          ) ??
+                                          const SizedBox.shrink()
                                     : controller.room.canSendDefaultMessages &&
                                           controller.room.membership ==
                                               Membership.join

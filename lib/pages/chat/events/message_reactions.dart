@@ -5,6 +5,7 @@
 
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/config/vent_integration.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -60,6 +61,9 @@ class MessageReactions extends StatelessWidget {
             count: r.count,
             reacted: r.reacted,
             onTap: () {
+              // [vent] A read-only room (a block) takes no reactions, nor
+              // their removal.
+              if (VentIntegration.isReadOnly(event.room)) return;
               if (r.reacted) {
                 final evt = allReactionEvents.firstWhereOrNull(
                   (e) =>
