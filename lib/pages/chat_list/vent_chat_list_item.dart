@@ -45,9 +45,12 @@ class VentChatListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final locals = MatrixLocals(L10n.of(context));
-    final displayname = room.getLocalizedDisplayname(locals);
     final filter = this.filter;
-    if (filter != null && !displayname.toLowerCase().contains(filter)) {
+    if (filter != null &&
+        !room
+            .getLocalizedDisplayname(locals)
+            .toLowerCase()
+            .contains(filter)) {
       return const SizedBox.shrink();
     }
 
@@ -67,6 +70,9 @@ class VentChatListItem extends StatelessWidget {
     final menuBuilder = VentIntegration.chatListItemMenuBuilder;
     return FutureBuilder(
       future: room.name.isEmpty ? room.loadHeroUsers() : null,
+      // [vent] The name is read in here: a person's name is only known once
+      // loadHeroUsers is done, and read outside it stayed "User" until the
+      // next sync redrew the list.
       builder: (context, _) => VentChatCard(
         design: design,
         onTap: onTap,
@@ -83,11 +89,11 @@ class VentChatListItem extends StatelessWidget {
         trailing: trailing,
         avatar: Avatar(
           mxContent: room.avatar,
-          name: displayname,
+          name: room.getLocalizedDisplayname(locals),
           size: 40,
           onTap: menuBuilder != null ? null : () => onLongPress?.call(context),
         ),
-        name: displayname,
+        name: room.getLocalizedDisplayname(locals),
         muted: room.pushRuleState != PushRuleState.notify,
         pinned: room.isFavourite,
         // A room with no events has no time (the SDK reports year 0).
