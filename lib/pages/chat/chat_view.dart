@@ -594,7 +594,8 @@ class _VentSelectionMenu extends StatelessWidget {
               icon: Icons.download_outlined,
               onTap: () => controller.saveSelectedEvent(context),
             ),
-          if (selected.status.isSent)
+          if (selected.status.isSent &&
+              selected.senderId != selected.room.client.userID)
             VentChatMenuAction(
               id: 'report',
               label: l10n.reportMessage,

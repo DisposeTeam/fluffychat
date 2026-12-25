@@ -257,6 +257,12 @@ abstract class VentIntegration {
   /// Null shows nothing there.
   static Widget Function(BuildContext context, Room room)? readOnlyBarBuilder;
 
+  /// Reports [event], a message someone sent, to the host's own moderation.
+  /// The stock report goes to the homeserver's admins, whom an embedding host
+  /// may not have. Null keeps the stock report.
+  static Future<void> Function(BuildContext context, Event event)?
+  messageReportHandler;
+
   /// Told when a message from the composer did not reach the room: refused
   /// ([refused], an `M_FORBIDDEN`) or failed otherwise (a server error, a
   /// timeout). The text is already back in the composer; the host may re-read

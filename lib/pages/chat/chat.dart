@@ -1046,6 +1046,17 @@ class ChatController extends State<ChatPageWithRoom>
 
   Future<void> reportEventAction() async {
     final event = selectedEvents.single;
+    // [vent] The host's moderation reads its reports; see the hook.
+    final report = VentIntegration.messageReportHandler;
+    if (report != null) {
+      final timeline = this.timeline;
+      clearSelectedEvents();
+      return report(
+        context,
+        // What the message says now, if it was edited.
+        timeline == null ? event : event.getDisplayEvent(timeline),
+      );
+    }
     final l10n = L10n.of(context);
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     if (!mounted) return;
