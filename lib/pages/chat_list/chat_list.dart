@@ -357,15 +357,10 @@ class ChatListController extends State<ChatList>
   void _initReceiveSharingIntent() {
     if (!PlatformInfos.isMobile) return;
 
-    // For sharing images coming from outside the app while the app is in the memory
-    _intentFileStreamSubscription = ReceiveSharingIntent.instance
-        .getMediaStream()
-        .listen(_processIncomingSharedMedia, onError: print);
-
-    // For sharing images coming from outside the app while the app is closed
-    ReceiveSharingIntent.instance.getInitialMedia().then(
-      _processIncomingSharedMedia,
-    );
+    // [vent] The host takes no shares from other apps, and the plugin also
+    // reports every link that opens the app: a Vent link would open "Share"
+    // over the chat list.
+    if (!VentIntegration.embedded) _listenForSharedMedia();
 
     if (PlatformInfos.isAndroid) {
       final shortcuts = FlutterShortcuts();
@@ -376,6 +371,18 @@ class ChatListController extends State<ChatList>
         }),
       );
     }
+  }
+
+  void _listenForSharedMedia() {
+    // For sharing images coming from outside the app while the app is in the memory
+    _intentFileStreamSubscription = ReceiveSharingIntent.instance
+        .getMediaStream()
+        .listen(_processIncomingSharedMedia, onError: print);
+
+    // For sharing images coming from outside the app while the app is closed
+    ReceiveSharingIntent.instance.getInitialMedia().then(
+      _processIncomingSharedMedia,
+    );
   }
 
   StreamSubscription? _onRoomTagUpdate;
